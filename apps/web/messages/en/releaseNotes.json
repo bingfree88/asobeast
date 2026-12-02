@@ -1,0 +1,17 @@
+{
+  "title": "What's New",
+  "technicalNotes": "Technical release notes",
+  "version": "Version ",
+  "unread": "Not read yet",
+  "latest": "Latest",
+  "releases": "Releases",
+  "empty": "No release notes yet.",
+  "changeCount": "{count, plural, one {# change} other {# changes}}",
+  "kinds": {
+    "new": "New",
+    "improved": "Improved",
+    "fixed": "Fixed"
+  },
+  "showFirst": "Show the first {count}",
+  "showAll": "Show all {count} {kind}"
+}

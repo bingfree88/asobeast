@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
@@ -32,7 +33,7 @@ import { useIdeasSeed } from "./use-ideas-seed";
 import { useTrackSuggestion } from "./use-track-suggestion";
 import { useSuggestionTicks } from "./use-suggestion-ticks";
 import { selectionScope } from "./suggestion-selection";
-import { STRATEGIES } from "./suggestion-strategies";
+import { strategyOptions } from "./suggestion-strategies";
 
 export function SuggestionsPanel({
   id,
@@ -43,6 +44,7 @@ export function SuggestionsPanel({
   country: string;
   store: Store;
 }) {
+  const t = useTranslations("keywords");
   const [strategy, setStrategy] = useQueryState(
     "strategy",
     suggestionStrategyParser,
@@ -66,6 +68,7 @@ export function SuggestionsPanel({
   const { trackOnce, trackingTexts } = useTrackSuggestion(id, country);
 
   const listState = suggestionListState(suggestions);
+  const strategies = strategyOptions(t);
   const scope = selectionScope(country, strategy);
   const { ticked, toggle, untick } = useSuggestionTicks(
     scope,
@@ -90,7 +93,7 @@ export function SuggestionsPanel({
               aria-expanded={open || seeded}
               className={SECTION_TOGGLE}
             >
-              Suggestions
+              {t("suggestions.title")}
               <ChevronDown
                 aria-hidden
                 className={cn(
@@ -117,8 +120,7 @@ export function SuggestionsPanel({
       {open && !seeded ? (
         <CardContent className="flex flex-col gap-4">
           <p className="text-body text-muted-foreground">
-            Phrases from your listing, your competitors, your reviews and store
-            search that you do not track yet.
+            {t("suggestions.description")}
           </p>
           <Tabs
             value={strategy}
@@ -127,7 +129,7 @@ export function SuggestionsPanel({
             }
           >
             <TabsList scrollable>
-              {STRATEGIES.map((item) => (
+              {strategies.map((item) => (
                 <TabsOption key={item.value} value={item.value}>
                   {item.label}
                 </TabsOption>
@@ -139,19 +141,23 @@ export function SuggestionsPanel({
             <p className="text-caption text-muted-foreground">
               <span>
                 {
-                  STRATEGIES.find((item) => item.value === strategy)
+                  strategies.find((item) => item.value === strategy)
                     ?.description
                 }
               </span>
               {liveLookup ? (
-                <span>{`. Runs a live ${storeLabel(store)} lookup, so it can take a few seconds.`}</span>
+                <span>
+                  {t("suggestions.liveLookup", {
+                    store: storeLabel(store),
+                  })}
+                </span>
               ) : null}
             </p>
             <div className="flex flex-wrap gap-2">
               <SpiderDialog appId={id} country={country}>
                 <Button variant="outline" size="sm">
                   <Search />
-                  Deep search
+                  {t("suggestions.deepSearch")}
                 </Button>
               </SpiderDialog>
               <TrackSelectedButton

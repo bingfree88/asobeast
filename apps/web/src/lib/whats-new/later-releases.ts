@@ -12,6 +12,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "Separate marks for price changes and releases",
         text: "Price changes now appear separately from new versions on the activity timeline.",
       },
+      {
+        kind: "new",
+        title: "A language switch for every screen",
+        text: "Choose English or 简体中文 from the account menu, the sign-in page or Settings. Your choice is remembered on this device, and the interface follows your browser language the first time you visit.",
+      },
     ],
   },
   {

@@ -2,6 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Store } from "@asobeast/shared";
 import type { PlacementSummary, PositionSummary } from "./serp-summary";
+import { TestIntlProvider } from "@/test/intl-provider";
 import { SerpSummary, SerpSummarySkeleton } from "./SerpSummary";
 
 const TEXT_SEPARATOR = "<!-- -->";
@@ -19,16 +20,18 @@ const summaryOf = (
   store: Store = "APP_STORE",
 ) =>
   renderToString(
-    <SerpSummary
-      facts={{
-        position,
-        placements,
-        ratings: { kind: "none" },
-        newerNoApps: null,
-      }}
-      comparedTo="2026-10-30"
-      store={store}
-    />,
+    <TestIntlProvider>
+      <SerpSummary
+        facts={{
+          position,
+          placements,
+          ratings: { kind: "none" },
+          newerNoApps: null,
+        }}
+        comparedTo="2026-10-30"
+        store={store}
+      />
+    </TestIntlProvider>,
   );
 
 describe("SerpSummary", () => {
@@ -122,10 +125,18 @@ describe("SerpSummary", () => {
 
   it("reserves the second line in the loading state of each store", () => {
     expect(
-      renderToString(<SerpSummarySkeleton store="GOOGLE_PLAY" />),
+      renderToString(
+        <TestIntlProvider>
+          <SerpSummarySkeleton store="GOOGLE_PLAY" />
+        </TestIntlProvider>,
+      ),
     ).toContain("0 of 0 in the short description");
-    expect(renderToString(<SerpSummarySkeleton store="APP_STORE" />)).toContain(
-      "0 of 0 in the subtitle",
-    );
+    expect(
+      renderToString(
+        <TestIntlProvider>
+          <SerpSummarySkeleton store="APP_STORE" />
+        </TestIntlProvider>,
+      ),
+    ).toContain("0 of 0 in the subtitle");
   });
 });

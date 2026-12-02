@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ChevronsUpDown, Plus } from "lucide-react";
 import type { AppListItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
@@ -34,11 +35,14 @@ import {
   sectionHref,
 } from "@/lib/app-sections";
 import { storeLabel } from "@/lib/format";
+import { useAppLocale } from "@/lib/use-app-locale";
+import type { MessageTranslator } from "@/i18n/translator";
 import { appsOptions } from "@/lib/queries";
+import { useHydrated } from "@/lib/use-hydrated";
 import { switcherSubtitle } from "./app-switcher-label";
 
-function appLabel(app: AppListItem): string {
-  return app.name ?? "Untitled app";
+function appLabel(app: AppListItem, t: MessageTranslator): string {
+  return app.name ?? t("untitledApp");
 }
 
 function appMarket(app: AppListItem): string {
@@ -48,9 +52,11 @@ function appMarket(app: AppListItem): string {
 function TriggerLabel({
   current,
   subtitle,
+  t,
 }: {
   current: AppListItem | undefined;
   subtitle: string;
+  t: MessageTranslator;
 }) {
   return (
     <>
@@ -66,7 +72,7 @@ function TriggerLabel({
       )}
       <span className="grid min-w-0 flex-1 text-left leading-tight">
         <span className="truncate font-medium">
-          {current ? appLabel(current) : "All apps"}
+          {current ? appLabel(current, t) : t("allApps")}
         </span>
         <span className="truncate text-caption text-muted-foreground">
           {current ? appMarket(current) : subtitle}
@@ -77,14 +83,18 @@ function TriggerLabel({
   );
 }
 
-function ImportEntry() {
+function ImportEntry({ t }: { t: MessageTranslator }) {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <ImportAppDialog>
-          <SidebarMenuButton size="lg" tooltip="Import app">
+          <SidebarMenuButton
+            size="lg"
+            tooltip={t("importApp")}
+            data-action="import-app"
+          >
             <Plus />
-            <span className="font-medium">Import app</span>
+            <span className="font-medium">{t("importApp")}</span>
           </SidebarMenuButton>
         </ImportAppDialog>
       </SidebarMenuItem>
@@ -98,11 +108,17 @@ export function AppSwitcher() {
   const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useAppLocale();
+  const t = useTranslations("shell");
+  const hydrated = useHydrated();
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: apps, isPending, isError } = useQuery(appsOptions);
+  const loadedApps = hydrated ? apps : undefined;
 
   const route = appRouteFrom(pathname);
-  const current = route ? apps?.find((app) => app.id === route.id) : undefined;
+  const current = route
+    ? loadedApps?.find((app) => app.id === route.id)
+    : undefined;
 
   function select(appId: string) {
     setOpen(false);
@@ -110,7 +126,9 @@ export function AppSwitcher() {
     router.push(sectionHref(appId, equivalentSection(route?.segment ?? "")));
   }
 
-  if (!isPending && apps?.length === 0) return <ImportEntry />;
+  if (hydrated && !isPending && loadedApps?.length === 0) {
+    return <ImportEntry t={t} />;
+  }
 
   return (
     <SidebarMenu>
@@ -119,40 +137,45 @@ export function AppSwitcher() {
           <PopoverTrigger asChild>
             <SidebarMenuButton
               ref={trigger}
+              data-action="switch-app"
               size="lg"
               aria-label={
                 current
-                  ? `Switch app, currently ${appLabel(current)}`
-                  : "Choose an app"
+                  ? t("switchAppCurrent", { name: appLabel(current, t) })
+                  : t("chooseApp")
               }
-              tooltip={current ? appLabel(current) : "All apps"}
+              tooltip={current ? appLabel(current, t) : t("allApps")}
               className="data-[state=open]:bg-sidebar-accent"
             >
               <TriggerLabel
                 current={current}
-                subtitle={switcherSubtitle(apps, isError)}
+                subtitle={switcherSubtitle(loadedApps, isError, {
+                  translator: t,
+                  locale,
+                })}
+                t={t}
               />
             </SidebarMenuButton>
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            aria-label="Switch app"
+            aria-label={t("switchApp")}
             side={isMobile ? "bottom" : "right"}
             className="w-72 p-0"
           >
             <Command>
-              <CommandInput placeholder="Search apps…" />
+              <CommandInput placeholder={t("searchApps")} />
               <CommandList>
-                <CommandEmpty>No apps match.</CommandEmpty>
-                <CommandGroup heading="Apps">
-                  {(apps ?? []).map((app) => (
+                <CommandEmpty>{t("noAppsMatch")}</CommandEmpty>
+                <CommandGroup heading={t("apps")}>
+                  {(loadedApps ?? []).map((app) => (
                     <CommandItem
                       key={app.id}
-                      value={`${appLabel(app)} ${appMarket(app)}`}
+                      value={`${appLabel(app, t)} ${appMarket(app)}`}
                       onSelect={() => select(app.id)}
                     >
                       <AppIcon src={app.iconUrl} size={20} />
-                      <span className="truncate">{appLabel(app)}</span>
+                      <span className="truncate">{appLabel(app, t)}</span>
                       <Badge variant="secondary" className="ml-auto">
                         {storeLabel(app.store)}
                       </Badge>
@@ -165,14 +188,14 @@ export function AppSwitcher() {
                 <CommandSeparator />
                 <CommandGroup>
                   <CommandItem
-                    value="import app"
+                    value={t("importApp")}
                     onSelect={() => {
                       setOpen(false);
                       setImporting(true);
                     }}
                   >
                     <Plus />
-                    Import app
+                    {t("importApp")}
                   </CommandItem>
                 </CommandGroup>
               </CommandList>

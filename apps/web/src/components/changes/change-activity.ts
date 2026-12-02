@@ -3,7 +3,11 @@ import type {
   ChangeField,
   VisibilityPoint,
 } from "@asobeast/shared";
-import { formatDayMonth } from "@/lib/format";
+import { createTranslator } from "next-intl";
+import enChanges from "../../../messages/en/changes.json";
+import type { MessageTranslator } from "@/i18n/translator";
+import { formatDayMonthInLocale, formatListInLocale } from "@/lib/format";
+import type { Locale } from "@/lib/locale";
 import { dayBefore } from "@/lib/utc-day";
 import {
   attributeFields,
@@ -12,9 +16,16 @@ import {
   changeKind,
   dayOf,
   fieldPhrase,
+  fieldGroupLabel,
   namesFields,
   type ChangeKind,
 } from "./change-fields";
+
+const english = createTranslator({
+  locale: "en",
+  namespace: "changes",
+  messages: { changes: enChanges },
+});
 
 const DAILY_MARKS_UP_TO_DAYS = 90;
 const WEEK = 7;
@@ -101,6 +112,7 @@ function laneMarks(
 export function activityLanes(
   events: readonly ChangeEventItem[],
   days: readonly string[],
+  t: MessageTranslator = english,
 ): Lane[] {
   const inWindow = new Set(days);
   const byApp = new Map<string, ChangeEventItem[]>();
@@ -111,7 +123,7 @@ export function activityLanes(
   return [...byApp.entries()]
     .map(([appId, appEvents]) => ({
       appId,
-      appName: appEvents[0].appName ?? "Unknown app",
+      appName: appEvents[0].appName ?? t("unknownApp"),
       iconUrl: appEvents.find((event) => event.iconUrl)?.iconUrl ?? null,
       own: !appEvents[0].isCompetitor,
       count: appEvents.length,
@@ -133,37 +145,103 @@ export function markColumns(kinds: readonly ChangeKind[]): ChangeKind[][] {
   return columns;
 }
 
-export function markLabel(lane: Lane, mark: LaneMark): string {
-  const when =
-    mark.from === mark.day
-      ? formatDayMonth(mark.day)
-      : `${formatDayMonth(mark.from)} to ${formatDayMonth(mark.day)}`;
-  return `${when}: ${changeSubject(lane, mark.fields)}`;
+export function markLabel(
+  lane: Lane,
+  mark: LaneMark,
+  t: MessageTranslator = english,
+  locale: Locale = "en",
+): string {
+  const from = formatDayMonthInLocale(mark.from, locale);
+  const to = formatDayMonthInLocale(mark.day, locale);
+  return t(mark.from === mark.day ? "activity.markDay" : "activity.markRange", {
+    day: from,
+    from,
+    to,
+    subject: changeSubject(lane, mark.fields, t, locale),
+  });
 }
 
-function subjectClause(actor: string, fields: readonly ChangeField[]): string {
-  const base = `${actor} changed ${fieldPhrase(fields, "the")}`;
-  if (namesFields(fields)) return base;
+function notableSuffix(
+  fields: readonly ChangeField[],
+  t: MessageTranslator,
+  locale: Locale,
+): string {
+  if (namesFields(fields)) return "";
   const notable: string[] = [];
-  if (fields.includes("version")) notable.push("version");
-  if (fields.includes("price")) notable.push("price");
-  if (notable.length === 0) return base;
-  return `${base}, including the ${notable.join(" and ")}`;
+  if (fields.includes("version")) {
+    notable.push(fieldName("version", t, locale));
+  }
+  if (fields.includes("price")) {
+    notable.push(fieldName("price", t, locale));
+  }
+  if (notable.length === 0) return "";
+  return t("activity.including", {
+    fields: formatListInLocale(notable, locale),
+  });
 }
 
-function changeSubject(lane: Lane, fields: readonly ChangeField[]): string {
+function fieldName(
+  group: "version" | "price",
+  t: MessageTranslator,
+  locale: Locale,
+): string {
+  const label = fieldGroupLabel(group, t);
+  return locale === "en" ? label.toLowerCase() : label;
+}
+
+function withNotable(
+  sentence: string,
+  fields: readonly ChangeField[],
+  t: MessageTranslator,
+  locale: Locale,
+): string {
+  return `${sentence}${notableSuffix(fields, t, locale)}`;
+}
+
+function changeSubject(
+  lane: Lane,
+  fields: readonly ChangeField[],
+  t: MessageTranslator,
+  locale: Locale,
+): string {
   if (!lane.own) {
-    return subjectClause(lane.appName, fields);
+    return withNotable(
+      t("activity.rivalSubject", {
+        name: lane.appName,
+        fields: fieldPhrase(fields, "the", t, locale),
+      }),
+      fields,
+      t,
+      locale,
+    );
   }
   const { yours, storeDecided } = attributeFields(fields);
   const parts: string[] = [];
   if (yours.length > 0) {
-    parts.push(subjectClause("you", yours));
+    parts.push(
+      withNotable(
+        t("activity.youSubject", {
+          fields: fieldPhrase(yours, "the", t, locale),
+        }),
+        yours,
+        t,
+        locale,
+      ),
+    );
   }
   if (storeDecided.length > 0) {
-    parts.push(subjectClause("the store", storeDecided));
+    parts.push(
+      withNotable(
+        t("activity.storeSubject", {
+          fields: fieldPhrase(storeDecided, "the", t, locale),
+        }),
+        storeDecided,
+        t,
+        locale,
+      ),
+    );
   }
-  return parts.join("; ");
+  return parts.join(t("activity.subjectSeparator"));
 }
 
 export function ownChangeDays(
@@ -181,26 +259,51 @@ export function ownChangeDays(
   ];
 }
 
-export function changeLinesOn(lanes: readonly Lane[], day: string): string[] {
+export function changeLinesOn(
+  lanes: readonly Lane[],
+  day: string,
+  t: MessageTranslator = english,
+  locale: Locale = "en",
+): string[] {
   return lanes.flatMap((lane) => {
     const fields = lane.marks.flatMap((mark) =>
       mark.changes
         .filter((change) => change.day === day)
         .map((change) => change.field),
     );
-    return fields.length === 0 ? [] : dayLines(lane, fields);
+    return fields.length === 0 ? [] : dayLines(lane, fields, t, locale);
   });
 }
 
-function dayLines(lane: Lane, fields: ChangeField[]): string[] {
+function dayLines(
+  lane: Lane,
+  fields: ChangeField[],
+  t: MessageTranslator,
+  locale: Locale,
+): string[] {
   if (!lane.own) {
-    return [`${lane.appName}: ${changedFieldWords(fields)}`];
+    return [
+      t("activity.rivalDay", {
+        name: lane.appName,
+        fields: changedFieldWords(fields, t, locale),
+      }),
+    ];
   }
   const { yours, storeDecided } = attributeFields(fields);
   const lines: string[] = [];
-  if (yours.length > 0) lines.push(`You: ${changedFieldWords(yours)}`);
+  if (yours.length > 0) {
+    lines.push(
+      t("activity.youDay", {
+        fields: changedFieldWords(yours, t, locale),
+      }),
+    );
+  }
   if (storeDecided.length > 0) {
-    lines.push(`The store: ${changedFieldWords(storeDecided)}`);
+    lines.push(
+      t("activity.storeDay", {
+        fields: changedFieldWords(storeDecided, t, locale),
+      }),
+    );
   }
   return lines;
 }

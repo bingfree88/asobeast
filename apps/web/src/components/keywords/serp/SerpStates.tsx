@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { NO_APPS_SENTENCE, type Store } from "@asobeast/shared";
+import { type Store } from "@asobeast/shared";
+import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
+import { formatDateInLocale } from "@/lib/format";
+import { useAppLocale } from "@/lib/use-app-locale";
 import { SERP_ROW_GRID } from "./SerpRow";
 import { SerpSummarySkeleton } from "./SerpSummary";
 
@@ -14,27 +16,32 @@ function Panel({ children }: { children: ReactNode }) {
 }
 
 export function SerpNeverChecked() {
-  return (
-    <Panel>
-      Not checked yet. The search results appear after the next daily check.
-    </Panel>
-  );
+  const t = useTranslations("keywordInspector");
+  return <Panel>{t("serp.states.neverChecked")}</Panel>;
 }
 
 export function SerpNothingCaptured({ date }: { date: string }) {
+  const t = useTranslations("keywordInspector");
+  const locale = useAppLocale();
   return (
     <Panel>
-      {`Nothing was captured on ${formatDate(date)}. Pick a captured day.`}
+      {t("serp.states.nothingCaptured", {
+        date: formatDateInLocale(date, locale),
+      })}
     </Panel>
   );
 }
 
 export function SerpNoApps({ date }: { date?: string }) {
+  const t = useTranslations("keywordInspector");
+  const locale = useAppLocale();
   return (
     <Panel>
       {date === undefined
-        ? `${NO_APPS_SENTENCE}.`
-        : `${NO_APPS_SENTENCE} on ${formatDate(date)}.`}
+        ? t("serp.states.noAppsGeneric")
+        : t("serp.states.noApps", {
+            date: formatDateInLocale(date, locale),
+          })}
     </Panel>
   );
 }
@@ -46,19 +53,25 @@ export function SerpNewerNoApps({
   checkedOn: string;
   shownOn: string;
 }) {
+  const t = useTranslations("keywordInspector");
+  const locale = useAppLocale();
   return (
     <p className="px-4 pt-3 text-caption text-muted-foreground">
       <span>
-        {`${NO_APPS_SENTENCE} on ${formatDate(checkedOn)}. The results below are from ${formatDate(shownOn)}.`}
+        {t("serp.states.newerNoApps", {
+          checked: formatDateInLocale(checkedOn, locale),
+          shown: formatDateInLocale(shownOn, locale),
+        })}
       </span>
     </p>
   );
 }
 
 export function SerpKeptShort() {
+  const t = useTranslations("keywordInspector");
   return (
     <p className="px-4 pt-3 text-caption text-muted-foreground">
-      Positions below the top 10 are not kept for this day.
+      {t("serp.keptShort")}
     </p>
   );
 }

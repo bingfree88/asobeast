@@ -1,0 +1,17 @@
+{
+  "title": "更新记录",
+  "technicalNotes": "技术版本记录",
+  "version": "版本 ",
+  "unread": "尚未阅读",
+  "latest": "最新",
+  "releases": "版本列表",
+  "empty": "尚无版本记录。",
+  "changeCount": "{count} 项变化",
+  "kinds": {
+    "new": "新增",
+    "improved": "改进",
+    "fixed": "修复"
+  },
+  "showFirst": "显示前 {count} 项",
+  "showAll": "显示全部 {count} 项{kind}"
+}

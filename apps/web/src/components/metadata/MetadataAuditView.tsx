@@ -2,6 +2,7 @@
 
 import { Suspense, useId, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   defaultLocalizationIn,
@@ -36,21 +37,22 @@ import { ScreenshotCaptionsSkeleton } from "./skeletons";
 const COVERAGE_HEADING_ID = "keyword-coverage-heading";
 
 function NoKeywords({ id }: { id: string }) {
+  const t = useTranslations("metadata");
   return (
     <section id={COVERAGE_SECTION_ID} aria-labelledby={COVERAGE_HEADING_ID}>
       <Card>
         <CardHeader className={PANEL_HEADER}>
           <CardTitle asChild>
-            <h2 id={COVERAGE_HEADING_ID}>Keyword coverage</h2>
+            <h2 id={COVERAGE_HEADING_ID}>{t("keywordCoverage")}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <EmptyState
-            title="No keywords tracked yet"
-            body="Track keywords to see how your metadata covers them."
+            title={t("noKeywordsTitle")}
+            body={t("noKeywordsBody")}
             action={
               <Button asChild variant="outline">
-                <Link href={`/apps/${id}/keywords`}>Open Keywords</Link>
+                <Link href={`/apps/${id}/keywords`}>{t("openKeywords")}</Link>
               </Button>
             }
           />
@@ -137,6 +139,7 @@ export function MetadataAuditView({
   keywordFields: boolean;
   ownerWhileLoading: boolean;
 }) {
+  const t = useTranslations("metadata");
   const [mode] = useMetadataMode();
   const { market, home } = useMarket(id);
   const localization = useLocalization(id).localization ?? undefined;
@@ -185,7 +188,7 @@ export function MetadataAuditView({
             )}
           >
             <section
-              aria-label="Listing fields"
+              aria-label={t("listingFields")}
               className="grid grid-cols-1 gap-4 @2xl/metadata:grid-cols-2"
             >
               {result.fields.map((field) => (

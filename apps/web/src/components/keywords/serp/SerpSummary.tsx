@@ -1,13 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { NO_APPS_SENTENCE, type Store } from "@asobeast/shared";
 import { MovementCell } from "@/components/movement/MovementCell";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatCompact, formatDayMonth, formatRating } from "@/lib/format";
+import {
+  formatCompactInLocale,
+  formatDayMonthInLocale,
+  formatRatingInLocale,
+} from "@/lib/format";
+import { useAppLocale } from "@/lib/use-app-locale";
 import {
   KEYWORD_IN_TIPS,
   type PlacementSummary,
@@ -87,6 +93,8 @@ function PositionValue({
   position: PositionSummary;
   comparedTo: string | null;
 }) {
+  const t = useTranslations("keywordInspector");
+  const locale = useAppLocale();
   switch (position.kind) {
     case "listed":
       return (
@@ -94,7 +102,7 @@ function PositionValue({
           <Button
             variant="link"
             className="h-auto p-0 numeric text-body font-medium"
-            aria-label={`Jump to your row at #${position.position}`}
+            aria-label={t("serp.summary.jump", { position: position.position })}
             onClick={() => jumpToRow(position.position)}
           >
             #{position.position}
@@ -102,8 +110,14 @@ function PositionValue({
           <span className="text-caption">
             <MovementCell
               entry={position.moved}
-              period={comparedTo ? `since ${formatDayMonth(comparedTo)}` : ""}
-              noneText="No earlier position"
+              period={
+                comparedTo
+                  ? t("serp.summary.period", {
+                      date: formatDayMonthInLocale(comparedTo, locale),
+                    })
+                  : ""
+              }
+              noneText={t("serp.summary.noEarlierPosition")}
               compact
             />
           </span>
@@ -113,15 +127,19 @@ function PositionValue({
       return (
         <>
           <Value>{`#${position.position}`}</Value>
-          <Note>{`below the top ${position.listed}`}</Note>
+          <Note>{t("serp.summary.below", { listed: position.listed })}</Note>
         </>
       );
     case "notFound":
-      return <Note>{`Not in the top ${position.depth}`}</Note>;
+      return (
+        <Note>
+          {t("serp.summary.notFoundDepth", { depth: position.depth })}
+        </Note>
+      );
     case "noApps":
-      return <Note>{NO_APPS_SENTENCE}</Note>;
+      return <Note>{t("serp.summary.noApps")}</Note>;
     default:
-      return <Note>Not in this list</Note>;
+      return <Note>{t("serp.summary.absent")}</Note>;
   }
 }
 
@@ -137,8 +155,17 @@ const LineSpace = ({ children }: { children: string }) => (
   </span>
 );
 
-const secondLineSpace = (store: Store) =>
-  `0 of 0 in the ${SECOND_FIELD_NAMES[store]}`;
+const secondFieldName = (store: Store, t: ReturnType<typeof useTranslations>) =>
+  t(
+    store === "GOOGLE_PLAY"
+      ? "serp.summary.secondField.shortDescription"
+      : "serp.summary.secondField.subtitle",
+  );
+
+const secondLineSpace = (store: Store, t: ReturnType<typeof useTranslations>) =>
+  t("serp.summary.secondLineSpace", {
+    field: secondFieldName(store, t),
+  });
 
 function SecondLine({
   placements,
@@ -147,10 +174,17 @@ function SecondLine({
   placements: PlacementSummary;
   store: Store;
 }) {
+  const t = useTranslations("keywordInspector");
   return placements.secondKnown >= 2 ? (
-    <Line>{`${placements.inSecond} of ${placements.secondKnown} in the ${SECOND_FIELD_NAMES[store]}`}</Line>
+    <Line>
+      {t("serp.summary.inSecond", {
+        shown: placements.inSecond,
+        total: placements.secondKnown,
+        field: secondFieldName(store, t),
+      })}
+    </Line>
   ) : (
-    <LineSpace>{secondLineSpace(store)}</LineSpace>
+    <LineSpace>{secondLineSpace(store, t)}</LineSpace>
   );
 }
 
@@ -161,34 +195,42 @@ function PlacementsValue({
   placements: PlacementSummary | null;
   store: Store;
 }) {
-  if (!placements) return <Note>Not reported</Note>;
+  const t = useTranslations("keywordInspector");
+  if (!placements) return <Note>{t("serp.summary.notReported")}</Note>;
   return (
     <>
-      <Value>{`${placements.inTitle} of ${placements.of}`}</Value>
-      <Note>in the title</Note>
+      <Value>
+        {t("serp.summary.ratio", {
+          shown: placements.inTitle,
+          total: placements.of,
+        })}
+      </Value>
+      <Note>{t("serp.summary.inTitle")}</Note>
       <SecondLine placements={placements} store={store} />
     </>
   );
 }
 
 function RatingsValue({ ratings }: { ratings: RatingSummary }) {
+  const t = useTranslations("keywordInspector");
+  const locale = useAppLocale();
   if (ratings.kind === "median") {
     return (
       <>
-        <Value>{formatCompact(ratings.value)}</Value>
-        <Note>median</Note>
+        <Value>{formatCompactInLocale(ratings.value, locale)}</Value>
+        <Note>{t("serp.summary.median")}</Note>
       </>
     );
   }
   if (ratings.kind === "average") {
     return (
       <>
-        <Value>{formatRating(ratings.value)}</Value>
-        <Note>average</Note>
+        <Value>{formatRatingInLocale(ratings.value, locale)}</Value>
+        <Note>{t("serp.summary.average")}</Note>
       </>
     );
   }
-  return <Note>No ratings</Note>;
+  return <Note>{t("serp.summary.noRatings")}</Note>;
 }
 
 function SummaryGrid({
@@ -204,6 +246,7 @@ function SummaryGrid({
   tips: boolean;
   store: Store;
 }) {
+  const t = useTranslations("keywordInspector");
   const tip = (
     tipLabel: string,
     title: string,
@@ -222,24 +265,24 @@ function SummaryGrid({
       data-slot="serp-summary"
       className="mx-4 mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border"
     >
-      <Item label="Your position">{position}</Item>
+      <Item label={t("serp.summary.yourPosition")}>{position}</Item>
       <Item
-        label="Keyword in"
+        label={t("serp.summary.keywordIn")}
         tip={tip(
-          "About where the keyword sits",
-          "Where the keyword sits",
-          KEYWORD_IN_TIPS[store],
+          t("serp.summary.keywordInTipLabel"),
+          t("serp.summary.keywordInTipTitle"),
+          t("serp.summary.keywordInTipSummary"),
           OUTLIERS_LINK,
         )}
       >
         {placements}
       </Item>
       <Item
-        label="Top 10 ratings"
+        label={t("serp.summary.top10Ratings")}
         tip={tip(
-          "About top 10 ratings",
-          "Top 10 ratings",
-          "The median rating count of the top 10 apps, a rough measure of how established the top-ranked apps are. Google Play reports no counts, so its average rating shows instead.",
+          t("serp.summary.top10TipLabel"),
+          t("serp.summary.top10TipTitle"),
+          t("serp.summary.top10TipSummary"),
         )}
       >
         {ratings}
@@ -272,15 +315,19 @@ export function SerpSummary({
   );
 }
 
-const ValueSkeleton = ({ className }: { className?: string }) => (
-  <Skeleton
-    className={cn("w-16 text-transparent *:text-transparent", className)}
-  >
-    <Value>0</Value> <Note>median</Note>
-  </Skeleton>
-);
+const ValueSkeleton = ({ className }: { className?: string }) => {
+  const t = useTranslations("keywordInspector");
+  return (
+    <Skeleton
+      className={cn("w-16 text-transparent *:text-transparent", className)}
+    >
+      <Value>0</Value> <Note>{t("serp.summary.median")}</Note>
+    </Skeleton>
+  );
+};
 
 export function SerpSummarySkeleton({ store }: { store: Store }) {
+  const t = useTranslations("keywordInspector");
   const value = <ValueSkeleton className="border border-transparent" />;
   return (
     <SummaryGrid
@@ -290,7 +337,7 @@ export function SerpSummarySkeleton({ store }: { store: Store }) {
       placements={
         <>
           <ValueSkeleton />
-          <LineSpace>{secondLineSpace(store)}</LineSpace>
+          <LineSpace>{secondLineSpace(store, t)}</LineSpace>
         </>
       }
       ratings={value}
